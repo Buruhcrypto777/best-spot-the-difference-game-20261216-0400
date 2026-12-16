@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twin Tides — Spot the Difference</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --ink: #172036; --paper: #fff8ea; --accent: #ff5964; --gold: #ffb703;
+    --green: #22e07a; --sky: #4cc9f0; --panel: #1d2a4d;
+  }
+  body {
+    font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+    background: radial-gradient(1100px 620px at 50% -8%, #33507e 0%, #16233f 55%, #0d1628 100%);
+    color: var(--paper); min-height: 100vh; padding: 12px 16px 14px;
+    user-select: none; -webkit-user-select: none;
+  }
+  header { display: flex; align-items: center; gap: 14px; max-width: 1264px; margin: 0 auto; }
+  .logo { font-size: 34px; font-weight: 900; letter-spacing: .5px; white-space: nowrap; }
+  .logo .twin { color: var(--sky); } .logo .tides { color: var(--gold); }
+  .tagline { font-size: 14px; opacity: .85; line-height: 1.25; }
+  #levelName { margin-left: auto; text-align: right; }
+  #levelName .lvl { font-size: 13px; letter-spacing: 2px; text-transform: uppercase; color: var(--sky); font-weight: 800; }
+  #levelName .name { font-size: 25px; font-weight: 900; white-space: nowrap; }
+
+  #hud {
+    max-width: 1264px; margin: 10px auto 0; display: flex; align-items: stretch; gap: 10px;
+  }
+  .stat {
+    background: rgba(255,248,234,.09); border: 2px solid rgba(255,248,234,.22);
+    border-radius: 14px; padding: 6px 16px; text-align: center; min-width: 118px;
+  }
+  .stat .label { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; opacity: .8; font-weight: 800; }
+  .stat .value { font-size: 30px; font-weight: 900; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  #remainingStat {
+    background: linear-gradient(160deg, #ff5964, #d90429); border-color: #ffd6da;
+    box-shadow: 0 6px 22px rgba(255,89,100,.45); flex: 0 0 auto; padding: 4px 26px;
+  }
+  #remainingStat .label { opacity: .95; }
+  #remainingStat .value { font-size: 44px; text-shadow: 0 2px 0 rgba(0,0,0,.25); }
+  #comboStat.hot { background: linear-gradient(160deg, #ffb703, #fb8500); color: var(--ink); border-color: #ffe6a7; }
+  #timerStat.danger { background: linear-gradient(160deg, #ff5964, #b3001b); border-color: #ffd6da; animation: pulse .5s infinite alternate; }
+  @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.045); } }
+  #timerBarWrap { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 5px; min-width: 120px; }
+  #timerBarOuter { height: 18px; border-radius: 10px; background: rgba(255,248,234,.15); border: 2px solid rgba(255,248,234,.25); overflow: hidden; }
+  #timerBar { height: 100%; width: 100%; border-radius: 8px; background: linear-gradient(90deg, #22e07a, #a7e722); transition: width .2s linear; }
+  #timerBar.low { background: linear-gradient(90deg, #ff3b57, #ffb703); }
+  #message { font-size: 17px; font-weight: 800; min-height: 22px; }
+
+  #stage { max-width: 1264px; margin: 10px auto 0; display: flex; gap: 14px; position: relative; }
+  .panelWrap { flex: 1; position: relative; }
+  .panelTag {
+    position: absolute; top: 10px; left: 12px; z-index: 3; pointer-events: none;
+    background: rgba(13,22,40,.78); color: #fff; font-weight: 900; letter-spacing: 1.5px;
+    font-size: 14px; padding: 4px 12px; border-radius: 999px; border: 2px solid rgba(255,255,255,.5);
+  }
+  canvas.panel {
+    width: 100%; aspect-ratio: 600 / 540; display: block; border-radius: 16px;
+    border: 4px solid rgba(255,248,234,.85); box-shadow: 0 14px 34px rgba(0,0,0,.45);
+    cursor: crosshair; background: #223;
+  }
+  canvas.panel:focus-visible { outline: 4px solid var(--sky); outline-offset: 3px; }
+  .shake { animation: shake .38s; }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); } 20% { transform: translateX(-9px); }
+    45% { transform: translateX(8px); } 70% { transform: translateX(-5px); }
+  }
+
+  #controls { max-width: 1264px; margin: 11px auto 0; display: flex; gap: 9px; align-items: center; flex-wrap: wrap; }
+  button {
+    font: inherit; font-weight: 900; font-size: 16px; cursor: pointer; color: var(--ink);
+    background: linear-gradient(180deg, #ffe9a8, var(--gold)); border: 2px solid #fff3cf;
+    border-radius: 12px; padding: 9px 18px; box-shadow: 0 4px 0 #b97e04;
+  }
+  button:hover { filter: brightness(1.06); } button:active { transform: translateY(3px); box-shadow: 0 1px 0 #b97e04; }
+  button:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+  button:focus-visible { outline: 4px solid var(--sky); outline-offset: 2px; }
+  button.ghost { background: rgba(255,248,234,.12); color: var(--paper); border-color: rgba(255,248,234,.4); box-shadow: none; }
+  button.levelBtn { padding: 8px 13px; font-size: 15px; }
+  button.levelBtn.current { background: linear-gradient(180deg, #8be9ff, var(--sky)); border-color: #d8f6ff; box-shadow: 0 4px 0 #1b7fa8; }
+  .spacer { flex: 1; }
+  #keys { font-size: 13.5px; opacity: .85; }
+  kbd { background: rgba(255,248,234,.18); border: 1px solid rgba(255,248,234,.45); border-bottom-width: 3px; border-radius: 5px; padding: 0 6px; font-family: inherit; font-weight: 800; }
+
+  #overlay {
+    position: absolute; inset: 0; z-index: 5; display: none; align-items: center; justify-content: center;
+    background: rgba(10,17,34,.62); border-radius: 16px; backdrop-filter: blur(2px);
+  }
+  #overlay.show { display: flex; }
+  .card {
+    background: linear-gradient(165deg, #fff8ea, #ffe9c4); color: var(--ink); text-align: center;
+    border-radius: 22px; padding: 30px 46px; border: 4px solid var(--gold);
+    box-shadow: 0 24px 60px rgba(0,0,0,.55); max-width: 620px;
+  }
+  .card h2 { font-size: 44px; font-weight: 900; }
+  .card .stars { font-size: 58px; letter-spacing: 8px; color: var(--gold); text-shadow: 0 3px 0 #b97e04; line-height: 1.1; }
+  .card .stars .dim { color: #d8cdb4; text-shadow: none; }
+  .card p { font-size: 19px; font-weight: 700; margin: 6px 0 16px; line-height: 1.45; }
+  .card .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .card button.ghost { background: #fff; color: var(--ink); border-color: #d9c7a7; box-shadow: 0 4px 0 #d9c7a7; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  @media (max-width: 900px) { .tagline { display: none; } .stat { min-width: 92px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><span class="twin">TWIN</span> <span class="tides">TIDES</span></div>
+  <div class="tagline">Two paintings, almost alike.<br>Spot every difference before time runs out!</div>
+  <div id="levelName">
+    <div class="lvl" id="levelKicker">Level 1 of 6</div>
+    <div class="name" id="levelTitle">Harbor at Dawn</div>
+  </div>
+</header>
+
+<section id="hud" aria-label="Game status">
+  <div class="stat" id="remainingStat">
+    <div class="label">Differences</div>
+    <div class="value"><span id="remainingCount">5</span> LEFT</div>
+  </div>
+  <div class="stat"><div class="label">Found</div><div class="value" id="foundCount">0/5</div></div>
+  <div class="stat" id="comboStat"><div class="label">Combo</div><div class="value" id="comboValue">×1</div></div>
+  <div class="stat"><div class="label">Score</div><div class="value" id="scoreValue">0</div></div>
+  <div class="stat" id="timerStat"><div class="label">Time</div><div class="value" id="timerValue">2:30</div></div>
+  <div id="timerBarWrap">
+    <div id="message" role="status">Find the differences!</div>
+    <div id="timerBarOuter"><div id="timerBar"></div></div>
+  </div>
+</section>
+
+<main id="stage">
+  <div class="panelWrap">
+    <div class="panelTag">ORIGINAL</div>
+    <canvas class="panel" id="leftPanel" width="600" height="540" tabindex="0"
+      aria-label="Original picture. Use arrow keys to aim, Enter to mark a difference."></canvas>
+  </div>
+  <div class="panelWrap">
+    <div class="panelTag">TWIN</div>
+    <canvas class="panel" id="rightPanel" width="600" height="540" tabindex="0"
+      aria-label="Twin picture. Use arrow keys to aim, Enter to mark a difference."></canvas>
+  </div>
+  <div id="overlay"><div class="card" id="overlayCard"></div></div>
+</main>
+
+<nav id="controls" aria-label="Game controls">
+  <button id="hintBtn" type="button">💡 Hint (<span id="hintsLeft">3</span>)</button>
+  <button id="pauseBtn" type="button" class="ghost">⏸ Pause</button>
+  <button id="restartBtn" type="button" class="ghost">↻ Restart</button>
+  <button id="dailyBtn" type="button" class="ghost">📅 Daily hunt</button>
+  <button id="modeBtn" type="button" class="ghost">Mode: Timed</button>
+  <button id="muteBtn" type="button" class="ghost" aria-pressed="false">🔊 Sound</button>
+  <span class="spacer"></span>
+  <span id="levelButtons" role="group" aria-label="Choose level"></span>
+</nav>
+<div id="controls" style="margin-top:7px">
+  <span id="keys">Click either picture to mark &nbsp;·&nbsp; <kbd>←↑↓→</kbd> aim &nbsp;<kbd>Enter</kbd> mark &nbsp;<kbd>H</kbd> hint &nbsp;<kbd>P</kbd> pause &nbsp;<kbd>R</kbd> restart &nbsp;<kbd>M</kbd> mute &nbsp;·&nbsp; wrong click −5s · fast finds build your combo</span>
+  <span class="spacer"></span>
+  <span id="progressLine" style="font-weight:800"></span>
+</div>
+<p class="sr-only" aria-live="polite" id="liveStatus"></p>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
